@@ -1,0 +1,631 @@
+---
+sidebar_position: 2
+id: novelty-manager
+title: Novelty Manager Class
+sidebar_label: Novelty Manager
+description: Referensi API untuk class statis NoveltyManager pada sistem novelty (aksesori) Minecraft Bedrock Script API.
+---
+
+# NoveltyManager Class
+
+A static class for managing the player **novelty (accessory)** system: registering accessory slot types, items, and groups, and reading and writing the accessory items a player owns, which are stored in the *novelty database*.
+
+```js
+import { NoveltyManager } from "./NoveltyManager";
+```
+
+:::note
+All read/write methods (`get*`, `setItem`, `getAccessoryHasItem`) only work after the add-on has finished sending its global data (the `nvy:global_data` script event). Before that, these methods log the warning `[Novelty Manager] Cannot get data while initialization!` and return `undefined` (or `false` for `getAccessoryHasItem`).
+:::
+
+:::note
+This class depends on types from [`@minecraft/server`](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/minecraft-server?view=minecraft-bedrock-stable). Every type used in the parameters and return values below links to the official Microsoft documentation.
+:::
+
+## Usage flow
+
+Typical usage has three steps: register a slot, register the items that are allowed in that slot, then read or modify its contents while the game is running.
+
+```js
+import { system, world } from "@minecraft/server";
+import { NoveltyManager } from "./NoveltyManager";
+
+// 1. Register a new slot
+NoveltyManager.registerAccessorySlot(
+    "novelty:bucket_slot",              // accessory_id
+    ["bucket", "fluid_container"],      // tag_ids
+    "bucket_slot_var",                  // variable_name
+    "Bucket Slot",                      // text (display name)
+    "textures/items/bucket_empty"       // texture (GUI icon)
+);
+
+// 2. Register the items that can be placed in that slot
+NoveltyManager.registerAccessoryItem("minecraft:bucket", "novelty:bucket_slot");
+NoveltyManager.registerAccessoryItem("minecraft:water_bucket", "novelty:bucket_slot");
+NoveltyManager.registerAccessoryItem("minecraft:lava_bucket", "novelty:bucket_slot");
+
+// 3. Read the item from that slot
+system.runInterval(() => {
+    world.getPlayers().forEach(player => {
+        const item = NoveltyManager.getAccessory(player, NoveltyManager.getAccessorySlot("novelty:bucket_slot"));
+        if (item) player.onScreenDisplay.setActionBar(`using item of ${item.typeId}`);
+    });
+});
+```
+
+## Types
+
+### AccessorySlot
+
+Represents a registered accessory slot type.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `index` | *number* | Zero-based index of the slot in the player's novelty database. |
+
+:::note
+An `AccessorySlot` object is built from data the add-on sends through `nvy:global_data` (the result of [`registerAccessorySlot`](#registeraccessoryslot)). Besides `index`, this class also reads `tag_ids` in [`getAccessorySlotFromTag`](#getaccessoryslotfromtag).
+:::
+
+## Properties
+ 
+### version
+ 
+`read-only version: string | undefined`
+ 
+The version of the Novelty add-on that is currently loaded. This is a read-only property.
+ 
+**Type**: *string* | *undefined*
+ 
+Notes:
+ 
+- The value is set when the add-on sends the `nvy:fetch_version` script event. Until then, the property is `undefined`.
+ 
+#### Examples
+ 
+##### ***checkVersion.js***
+ 
+```js
+import { system } from "@minecraft/server";
+import { NoveltyManager } from "./NoveltyManager";
+ 
+system.runTimeout(() => {
+    if (NoveltyManager.version === undefined) {
+        console.warn("Novelty is not installed or has not finished loading.");
+    } else {
+        console.warn(`Novelty version: ${NoveltyManager.version}`);
+    }
+}, 40);
+```
+
+## Methods
+
+- [registerAccessorySlot](#registeraccessoryslot)
+- [registerAccessoryItem](#registeraccessoryitem)
+- [registerAccessoryGroup](#registeraccessorygroup)
+- [getAllAccessorySlot](#getallaccessoryslot)
+- [getAllAccessoryGroupSlot](#getallaccessorygroupslot)
+- [getAccessorySlotFromTag](#getaccessoryslotfromtag)
+- [getAccessorySlot](#getaccessoryslot)
+- [getAccessorySlotFromIndex](#getaccessoryslotfromindex)
+- [getAccessoryGroupSlot](#getaccessorygroupslot)
+- [getAccessory](#getaccessory)
+- [getAccessoryContainerSlot](#getaccessorycontainerslot)
+- [getAllAccessories](#getallaccessories)
+- [getAllAccessoryContainerSlot](#getallaccessorycontainerslot)
+- [setItem](#setitem)
+- [getAccessoryHasItem](#getaccessoryhasitem)
+- [subscribeClosedNovelty](#subscribeclosednovelty)
+
+---
+
+### registerAccessorySlot
+
+`static registerAccessorySlot(accessory_id: string, tag_ids: string[], variable_name: string, text: string, texture: string): void`
+
+Registers a new accessory slot type. The data is sent to the add-on through the `nvy:register_accessory` script event.
+
+#### Parameters
+
+- **accessory_id**: *string*
+
+  Unique ID of the accessory type.
+
+- **tag_ids**: *string[]*
+
+  List of tags that identify this accessory.
+
+- **variable_name**: *string*
+
+  Variable name used for scripting.
+
+- **text**: *string*
+
+  Display text.
+
+- **texture**: *string*
+
+  Texture identifier.
+
+Notes:
+
+- The call is wrapped in [`system.run`](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/system?view=minecraft-bedrock-stable#run), so the script event is sent on the next tick.
+
+#### Examples
+
+##### ***registerBucketSlot.js***
+
+```js
+import { NoveltyManager } from "./NoveltyManager";
+
+NoveltyManager.registerAccessorySlot(
+    "novelty:bucket_slot",
+    ["bucket", "fluid_container"],
+    "bucket_slot_var",
+    "Bucket Slot",
+    "textures/items/bucket_empty"
+);
+```
+
+---
+
+### registerAccessoryItem
+
+`static registerAccessoryItem(item_id: string, accessory_id: string): void`
+
+Registers an item-to-accessory mapping. The data is sent through the `nvy:register_item_accessory` script event.
+
+#### Parameters
+
+- **item_id**: *string*
+
+  The item ID.
+
+- **accessory_id**: *string*
+
+  ID of the accessory type (or group) this item can be placed in.
+
+Notes:
+
+- The call is wrapped in `system.run` (next tick).
+
+#### Examples
+
+##### ***registerBucketItems.js***
+
+```js
+NoveltyManager.registerAccessoryItem("minecraft:bucket", "novelty:bucket_slot");
+NoveltyManager.registerAccessoryItem("minecraft:water_bucket", "novelty:bucket_slot");
+NoveltyManager.registerAccessoryItem("minecraft:lava_bucket", "novelty:bucket_slot");
+NoveltyManager.registerAccessoryItem("minecraft:milk_bucket", "novelty:bucket_slot");
+NoveltyManager.registerAccessoryItem("minecraft:powder_snow_bucket", "novelty:bucket_slot");
+```
+
+##### ***totem_of_undying.js***
+
+Registers a vanilla item to the `novelty:charm` group.
+
+```js
+NoveltyManager.registerAccessoryItem("minecraft:totem_of_undying", "novelty:charm");
+```
+
+---
+
+### registerAccessoryGroup
+
+`static registerAccessoryGroup(accessory_id: string, accessory_group_ids: string[]): void`
+
+Registers a group that contains multiple accessory types. The data is sent through the `nvy:register_group_accessory` script event.
+
+#### Parameters
+
+- **accessory_id**: *string*
+
+  The group ID.
+
+- **accessory_group_ids**: *string[]*
+
+  List of accessory type IDs that belong to this group.
+
+Notes:
+
+- The call is wrapped in `system.run` (next tick).
+
+#### Examples
+
+##### ***registerGroup.js***
+
+```js
+NoveltyManager.registerAccessoryGroup("novelty:bucket_group", ["novelty:bucket_slot"]);
+```
+
+---
+
+### getAllAccessorySlot
+
+`static getAllAccessorySlot(): AccessorySlot[] | undefined`
+
+Gets the data of all registered accessory slot types.
+
+**Returns** [`AccessorySlot`](#accessoryslot)[] | *undefined* - An array of accessory data, or `undefined` if the system has not finished initializing.
+
+#### Examples
+
+##### ***listSlots.js***
+
+```js
+const slots = NoveltyManager.getAllAccessorySlot();
+if (slots) console.warn(`${slots.length} slot types registered.`);
+```
+
+---
+
+### getAllAccessoryGroupSlot
+
+`static getAllAccessoryGroupSlot(): AccessorySlot[] | undefined`
+
+Gets the data of all registered accessory groups.
+
+**Returns** [`AccessorySlot`](#accessoryslot)[] | *undefined* - An array of group data, or `undefined` if the system has not finished initializing.
+
+---
+
+### getAccessorySlotFromTag
+
+`static getAccessorySlotFromTag(tag: string): AccessorySlot | undefined`
+
+Gets accessory type data by a given tag.
+
+#### Parameters
+
+- **tag**: *string*
+
+  The tag to search for in `tag_ids`.
+
+**Returns** [`AccessorySlot`](#accessoryslot) | *undefined* - The first accessory that has the tag, or `undefined` if none is found or the system is not ready.
+
+#### Examples
+
+##### ***findByTag.js***
+
+```js
+const slot = NoveltyManager.getAccessorySlotFromTag("bucket");
+```
+
+---
+
+### getAccessorySlot
+
+`static getAccessorySlot(id: string): AccessorySlot | undefined`
+
+Gets accessory type data by its ID.
+
+#### Parameters
+
+- **id**: *string*
+
+  The accessory ID (`accessory_id`).
+
+**Returns** [`AccessorySlot`](#accessoryslot) | *undefined* - The accessory data if found.
+
+#### Examples
+
+##### ***quiver.js***
+
+```js
+const backSlot = NoveltyManager.getAccessorySlot("novelty:back");
+```
+
+---
+
+### getAccessorySlotFromIndex
+
+`static getAccessorySlotFromIndex(index: number): AccessorySlot | undefined`
+
+Gets accessory type data by its registration index.
+
+#### Parameters
+
+- **index**: *number*
+
+  The accessory index.
+
+**Returns** [`AccessorySlot`](#accessoryslot) | *undefined* - The accessory data if found.
+
+---
+
+### getAccessoryGroupSlot
+
+`static getAccessoryGroupSlot(id: string): AccessorySlot[]`
+
+Gets an array of accessory type data for all members of a group.
+
+#### Parameters
+
+- **id**: *string*
+
+  The group ID.
+
+**Returns** [`AccessorySlot`](#accessoryslot)[] - An array of accessory data in the group.
+
+Notes:
+
+- This method can throw an error if the group ID is not registered.
+
+#### Examples
+
+##### ***totem_of_undying.js***
+
+```js
+const charmSlots = NoveltyManager.getAccessoryGroupSlot("novelty:charm");
+```
+
+---
+
+### getAccessory
+
+`static getAccessory(player: Player, slot: AccessorySlot | AccessorySlot[]): ItemStack | ItemStack[] | undefined`
+
+Retrieves the item stack(s) from one or more accessory slots of a player.
+
+#### Parameters
+
+- **player**: [*Player*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/player?view=minecraft-bedrock-stable)
+
+  The target player.
+
+- **slot**: [*AccessorySlot*](#accessoryslot) | [*AccessorySlot*](#accessoryslot)[]
+
+  One or more slots to retrieve.
+
+**Returns** [*ItemStack*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/itemstack?view=minecraft-bedrock-stable) | [*ItemStack*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/itemstack?view=minecraft-bedrock-stable)[] | *undefined* - The item in the slot (an array if `slot` is an array), or `undefined` if the system is not ready. An empty slot yields `undefined` for that element.
+
+Notes:
+
+- The returned `ItemStack` is a copy meant for reading. To modify the item (lore, dynamic properties, or removing it), use [`getAccessoryContainerSlot`](#getaccessorycontainerslot).
+
+#### Examples
+
+##### ***showBucketItem.js***
+
+```js
+import { system, world } from "@minecraft/server";
+
+system.runInterval(() => {
+    world.getPlayers().forEach(player => {
+        const item = NoveltyManager.getAccessory(player, NoveltyManager.getAccessorySlot("novelty:bucket_slot"));
+        if (item) player.onScreenDisplay.setActionBar(`using item of ${item.typeId}`);
+    });
+});
+```
+
+##### ***quiver.js***
+
+Reads a dynamic property from the item equipped in the `novelty:back` slot.
+
+```js
+function getFirstArrowQuiver(player) {
+    const slot = NoveltyManager.getAccessory(player, NoveltyManager.getAccessorySlot("novelty:back"));
+    let total_arrow = slot.getDynamicProperty("rrs:total_arrow") || 0;
+    if (total_arrow > 0) {
+        return Arrow.clone();
+    }
+    return undefined;
+}
+```
+
+---
+
+### getAccessoryContainerSlot
+
+`static getAccessoryContainerSlot(player: Player, slot: AccessorySlot | AccessorySlot[]): ContainerSlot | ContainerSlot[] | undefined`
+
+Retrieves the container slot(s), not the items, from the player's novelty database. Use this when an item needs to be modified or removed directly in the slot.
+
+#### Parameters
+
+- **player**: [*Player*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/player?view=minecraft-bedrock-stable)
+
+  The target player.
+
+- **slot**: [*AccessorySlot*](#accessoryslot) | [*AccessorySlot*](#accessoryslot)[]
+
+  One or more slots to retrieve.
+
+**Returns** [*ContainerSlot*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/containerslot?view=minecraft-bedrock-stable) | [*ContainerSlot*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/containerslot?view=minecraft-bedrock-stable)[] | *undefined* - The container slot (an array if `slot` is an array), or `undefined` if the system is not ready.
+
+#### Examples
+
+##### ***void_totem.js***
+
+Gets every slot in the `novelty:charm` group, looks for a matching item, and removes it.
+
+```js
+const charm = NoveltyManager.getAccessoryContainerSlot(player, NoveltyManager.getAccessoryGroupSlot("novelty:charm"));
+for (let item of charm) {
+    if (item.hasItem() && item.typeId === "rrs:void_totem") {
+        // ... run the totem effect ...
+        item.setItem(); // remove the item from the slot
+        break;
+    }
+}
+```
+
+##### ***quiver.js***
+
+Updates the lore and dynamic properties of the item in the `novelty:back` slot.
+
+```js
+function consumeFirstArrowQuiver(player) {
+    const slot = NoveltyManager.getAccessoryContainerSlot(player, NoveltyManager.getAccessorySlot("novelty:back"));
+    let lore = slot.getLore();
+    let total_arrow = slot.getDynamicProperty("rrs:total_arrow") || 0;
+    total_arrow -= 1;
+
+    const text = `§r§pArrow Stored§7: §r${total_arrow.toString()}`;
+    lore.push(text);
+
+    slot.setLore(lore);
+    slot.setDynamicProperty("rrs:total_arrow", total_arrow);
+    slot.setDynamicProperty("rrs:lore_replacement", text);
+}
+```
+
+---
+
+### getAllAccessories
+
+`static getAllAccessories(player: Player): ItemStack[]`
+
+Retrieves all accessory items owned by a player.
+
+#### Parameters
+
+- **player**: [*Player*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/player?view=minecraft-bedrock-stable)
+
+  The target player.
+
+**Returns** [*ItemStack*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/itemstack?view=minecraft-bedrock-stable)[] - An array of accessory items (empty slots are excluded).
+
+Notes:
+
+- If the player's database has not been loaded yet, this method loads it first.
+
+#### Examples
+
+##### ***listAccessories.js***
+
+```js
+const items = NoveltyManager.getAllAccessories(player);
+player.sendMessage(`Equipped accessories: ${items.map(i => i.typeId).join(", ")}`);
+```
+
+---
+
+### getAllAccessoryContainerSlot
+
+`static getAllAccessoryContainerSlot(player: Player): (ContainerSlot | undefined)[]`
+
+Retrieves all container slots (not items) from a player's novelty database.
+
+#### Parameters
+
+- **player**: [*Player*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/player?view=minecraft-bedrock-stable)
+
+  The target player.
+
+**Returns** ([*ContainerSlot*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/containerslot?view=minecraft-bedrock-stable) | *undefined*)[] - An array of container slots (may contain `undefined`).
+
+Notes:
+
+- If the player's database has not been loaded yet, this method loads it first.
+
+#### Examples
+
+##### ***clearAccessories.js***
+
+```js
+for (const slot of NoveltyManager.getAllAccessoryContainerSlot(player)) {
+    if (slot?.hasItem()) slot.setItem();
+}
+```
+
+---
+
+### setItem
+
+`static setItem(player: Player, slot: AccessorySlot | AccessorySlot[], itemStack: ItemStack): void`
+
+Sets an item into one or more accessory slots of a player.
+
+#### Parameters
+
+- **player**: [*Player*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/player?view=minecraft-bedrock-stable)
+
+  The target player.
+
+- **slot**: [*AccessorySlot*](#accessoryslot) | [*AccessorySlot*](#accessoryslot)[]
+
+  One or more destination slots.
+
+- **itemStack**: [*ItemStack*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/itemstack?view=minecraft-bedrock-stable)
+
+  The item to place.
+
+Notes:
+
+- If `slot` is an array, the same item is placed in every slot.
+
+#### Examples
+
+##### ***equipBucket.js***
+
+```js
+import { ItemStack } from "@minecraft/server";
+
+const bucket = new ItemStack("minecraft:water_bucket", 1);
+NoveltyManager.setItem(player, NoveltyManager.getAccessorySlot("novelty:bucket_slot"), bucket);
+```
+
+---
+
+### getAccessoryHasItem
+
+`static getAccessoryHasItem(player: Player, itemStack: ItemStack | string): boolean`
+
+Checks whether a player has a specific item in the novelty database.
+
+#### Parameters
+
+- **player**: [*Player*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/player?view=minecraft-bedrock-stable)
+
+  The target player.
+
+- **itemStack**: [*ItemStack*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/itemstack?view=minecraft-bedrock-stable) | *string*
+
+  The item to find. If a `string`, it is compared against the item's `typeId`.
+
+**Returns** *boolean* - `true` if the item is found, `false` if it is not found or the system is not ready.
+
+#### Examples
+
+##### ***hasTotem.js***
+
+```js
+if (NoveltyManager.getAccessoryHasItem(player, "minecraft:totem_of_undying")) {
+    player.sendMessage("You are carrying a Totem of Undying as a charm.");
+}
+```
+
+---
+
+### subscribeClosedNovelty
+
+`static subscribeClosedNovelty(callback: (arg: { source: Player }) => void): (arg: ScriptEventCommandMessageAfterEvent) => void`
+
+Subscribes to the event triggered when a player closes the novelty (accessory) container. The event comes from the `nvy:container_io` script event with the message `close`.
+
+#### Parameters
+
+- **callback**: `(arg: { source: Player }) => void`
+
+  Callback invoked with the player who closed the container.
+
+  - **source**: [*Player*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/player?view=minecraft-bedrock-stable)
+
+**Returns** `(arg: ScriptEventCommandMessageAfterEvent) => void` - The registered subscription callback (argument type: [*ScriptEventCommandMessageAfterEvent*](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/scripteventcommandmessageafterevent?view=minecraft-bedrock-stable)). Pass this value to [`system.afterEvents.scriptEventReceive.unsubscribe`](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/scripteventcommandmessageaftereventsignal?view=minecraft-bedrock-stable) to unsubscribe.
+
+#### Examples
+
+##### ***onNoveltyClosed.js***
+
+```js
+import { system } from "@minecraft/server";
+
+const sub = NoveltyManager.subscribeClosedNovelty(({ source }) => {
+    source.sendMessage("Accessory menu closed.");
+});
+
+// Unsubscribe
+system.afterEvents.scriptEventReceive.unsubscribe(sub);
+```

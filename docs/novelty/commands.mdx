@@ -1,0 +1,192 @@
+---
+id: commands
+title: Commands
+sidebar_label: Commands
+description: List of commands provided by Novelty.
+---
+
+# Commands
+
+Novelty registers the following custom commands. All of them use the `nvy:` namespace, so run them in chat as `/nvy:<command>`.
+
+| Command | Permission | Description |
+| --- | --- | --- |
+| [`/nvy:novelty`](#novelty) | Any | Get novelty data for debugging custom accessories. |
+| [`/nvy:fix_novelty`](#fix_novelty) | Any | Fix the novelty item in the inventory. |
+| [`/nvy:hidenoveltyslot`](#hidenoveltyslot) | Game Directors | Toggle hide on a novelty slot. |
+| [`/nvy:replacenovelty`](#replacenovelty) | Game Directors | Replace the item in a novelty slot. |
+
+:::note
+None of these commands require cheats to be enabled.
+:::
+
+---
+
+## novelty
+
+Gets novelty data for debugging custom accessories. The result is printed as the command output.
+
+**Permission:** Any
+
+### Syntax
+
+```
+/nvy:novelty <nvy:parameter> [selected_id: string]
+```
+
+### Parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `nvy:parameter` | Enum | Yes | The kind of data to get. See [Enum values](#enum-values). |
+| `selected_id` | String | Only for some values | A slot ID, group ID, or tag, depending on the enum value. |
+
+### Enum values
+
+#### get_accessory_data
+
+Gets the registered data of an accessory slot as JSON. If `selected_id` is a group ID, returns a JSON array with the data of every slot in that group.
+
+- **selected_id**: a slot ID or a group ID (required).
+- Fails if no slot or group matches the ID.
+
+#### get_all_accessory_slots
+
+Lists the IDs of all registered accessory slots, separated by commas.
+
+#### get_all_accessory_slot_groups
+
+Lists the IDs of all registered accessory slot groups, separated by commas.
+
+#### get_slot_accessory_group_list
+
+Lists the slot IDs that belong to a group (duplicates removed).
+
+- **selected_id**: a group ID (required).
+- Fails if the group is not found.
+
+#### get_accessory_slot_tags
+
+Lists the tags of an accessory slot. If `selected_id` is a group ID, lists the tags of all slots in that group (duplicates removed).
+
+- **selected_id**: a slot ID or a group ID (required).
+- Fails if no slot or group matches the ID.
+
+#### get_all_accessory_tags
+
+Lists every tag used by all registered accessory slots (duplicates removed).
+
+#### get_accessory_id_from_tag
+
+Lists the IDs of all slots that have the given tag.
+
+- **selected_id**: a tag (required).
+- Fails if no slot has that tag.
+
+### Examples
+
+```
+/nvy:novelty get_all_accessory_slots
+/nvy:novelty get_all_accessory_slot_groups
+/nvy:novelty get_accessory_data novelty:back
+/nvy:novelty get_slot_accessory_group_list novelty:charm
+/nvy:novelty get_accessory_id_from_tag bucket
+```
+
+---
+
+## fix_novelty
+
+Fixes the novelty item (`nvy:novelty`) in the inventory of the player who runs the command.
+
+**Permission:** Any
+
+### Syntax
+
+```
+/nvy:fix_novelty
+```
+
+### Behavior
+
+- If the inventory has more than one `nvy:novelty` item, the first one is kept and the extra ones are removed.
+- If the inventory has none, a new novelty item is added.
+- If the inventory is full, the item in the first slot is dropped at the player's location and the novelty item is placed in that slot.
+
+### Examples
+
+```
+/nvy:fix_novelty
+```
+
+---
+
+## hidenoveltyslot
+
+Toggles hide on a novelty slot for the selected targets.
+
+**Permission:** Game Directors
+
+### Syntax
+
+```
+/nvy:hidenoveltyslot <source: target> <slot_id: string> <toggle: Boolean>
+```
+
+### Parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `source` | Entity selector | Yes | The targets whose slot visibility is changed. |
+| `slot_id` | String | Yes | A slot ID or a group ID. A group ID applies the change to every slot in that group. |
+| `toggle` | Boolean | Yes | `true` hides the slot, `false` shows it again. |
+
+### Output
+
+- Success: `Toggled slot <slot_id> hide to <toggle>`
+- Failure: `Cannot find slot with id <slot_id>` when the ID is neither a registered slot nor a group.
+
+### Examples
+
+```
+/nvy:hidenoveltyslot @s novelty:back true
+/nvy:hidenoveltyslot @a novelty:charm false
+```
+
+---
+
+## replacenovelty
+
+Replaces the item in a novelty slot of the selected targets.
+
+**Permission:** Game Directors
+
+### Syntax
+
+```
+/nvy:replacenovelty <source: target> <slot_id: int> <item_name: Item> [amount: int]
+```
+
+### Parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `source` | Entity selector | Yes | The targets whose slot is replaced. |
+| `slot_id` | Integer | Yes | The numeric index of the slot in the player's novelty database (not a slot ID string). Index can be founded using [this command](#get_accessory_data). |
+| `item_name` | Item type | Yes | The item to place in the slot. |
+| `amount` | Integer | No | The stack size. Defaults to `1`. |
+
+### Behavior
+
+If the target currently has the novelty menu open on the page that shows this slot, the displayed item is updated as well.
+
+### Output
+
+- Success: `Replaced slot <slot_id> with <amount> * <item_name>`
+
+### Examples
+
+```
+/nvy:replacenovelty @s 0 minecraft:totem_of_undying
+/nvy:replacenovelty @a 3 minecraft:arrow 16
+```
