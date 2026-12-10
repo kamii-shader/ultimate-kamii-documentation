@@ -1,0 +1,8 @@
+{
+  "name": "ultimate-kamii-documentation",
+  "compatibility_date": "2026-12-10",
+  "assets": {
+    "directory": "./build",
+    "not_found_handling": "404-page"
+  }
+}
