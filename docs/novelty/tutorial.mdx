@@ -1,0 +1,225 @@
+---
+id: tutorial
+title: "Tutorial: The Big Picture"
+sidebar_label: Tutorial - The Big Picture
+description: A short overview of how an add-on works with Novelty, from setup to reading accessories.
+---
+
+# Tutorial: The Big Picture
+
+Novelty adds accessory slots to the player. Your add-on does not edit those slots directly. It talks to Novelty through a small library, `NoveltyManager.js`, which you copy into your own add-on.
+
+Working with Novelty always follows the same four steps:
+
+| Step | What you do | How |
+| --- | --- | --- |
+| 1. [Initialize](#1-initialize) | Add the library to your add-on | Copy `NoveltyManager.js` into your scripts |
+| 2. [Register a slot](#2-register-a-slot) | Create a new accessory slot | `registerAccessorySlot` |
+| 3. [Register an item](#3-register-an-item) | Decide which items fit a slot | `registerAccessoryItem` or an item tag |
+| 4. [Get the item](#4-get-the-item) | Read (or change) what the player has equipped | `getAccessory` and friends, or the player's tags |
+
+:::note
+In the examples below, `my_addon:` is a placeholder. Use your own namespace.
+:::
+
+## 1. Initialize
+
+Copy `NoveltyManager.js` (from the [Adding Compatibility](./adding-compatibility) page) into your behavior pack's scripts folder, then import it.
+
+```
+scripts/
+├── main.js
+└── lib/
+    └── NoveltyManager.js
+```
+
+```js title="scripts/main.js"
+import { NoveltyManager } from "./lib/NoveltyManager.js";
+```
+
+`NoveltyManager` is a static class, so there is nothing to create. Novelty must be enabled in the same world as your add-on.
+
+:::info
+Novelty sends its data to the library after the world loads. Until that happens, the `get*` methods log a warning and return `undefined`, so do not read accessories at the very start of your script. Use them inside events, commands, or intervals.
+:::
+
+## 2. Register a slot
+
+A slot is a place on the player where an accessory can be equipped. Register one with [`registerAccessorySlot`](./novelty-manager#registeraccessoryslot).
+
+```js
+NoveltyManager.registerAccessorySlot(
+    "my_addon:ring",                 // accessory_id: unique ID of the slot
+    ["my_addon:is_ring"],            // tag_ids: tags this slot accepts
+    "ring",                          // variable_name: name used for scripting
+    "Ring",                          // text: name shown in the menu
+    "textures/ui/empty_slot_ring"    // texture: icon shown while the slot is empty
+);
+```
+
+The most important argument is `tag_ids`. It decides which items the slot accepts, which is what step 3 builds on.
+
+:::tip
+You may not need a new slot at all. Novelty already provides slots such as `novelty:left_charm` and groups such as `novelty:charm`. See the [Accessory Types](./accessory-types) page for the full list, and use [`registerAccessoryGroup`](./novelty-manager#registeraccessorygroup) if you want to bundle several slots under one ID.
+:::
+
+## 3. Register an item
+
+An item has to be allowed in a slot before the player can equip it. There are two ways, and they can be combined.
+
+### Option A: Register it with the library
+
+[`registerAccessoryItem`](./novelty-manager#registeraccessoryitem) maps an item ID to a slot ID or a group ID.
+
+```js
+NoveltyManager.registerAccessoryItem("my_addon:gold_ring", "my_addon:ring");
+```
+
+### Option B: Give the item a tag
+
+Slots accept items by tag. To make a custom item fit a slot, give it a tag that appears in the slot's `tag_ids`, using the `minecraft:tags` component.
+
+```json title="BP/items/gold_ring.json"
+{
+  "format_version": "1.21.100",
+  "minecraft:item": {
+    "description": {
+      "identifier": "my_addon:gold_ring",
+      "menu_category": { "category": "equipment" }
+    },
+    "components": {
+      "minecraft:max_stack_size": 1,
+      "minecraft:icon": { "textures": { "default": "my_addon_gold_ring" } },
+      "minecraft:tags": { "tags": ["my_addon:is_ring"] }
+    }
+  }
+}
+```
+
+With this tag the item fits every slot that lists `my_addon:is_ring`, with no extra script. It works the same way for vanilla items: any item that carries a slot's tag fits that slot.
+
+:::note
+Option A is explicit and works for any item. Option B is convenient when you create many custom items for one slot, because each item only needs the tag.
+:::
+
+## 4. Get the item
+
+Once the player has equipped something, your add-on can read it with the library.
+
+### Choose a method
+
+| Method | Gives you |
+| --- | --- |
+| [`getAccessorySlot`](./novelty-manager#getaccessoryslot) | The slot data, found by its ID. Pass it to the methods below. |
+| [`getAccessoryGroupSlot`](./novelty-manager#getaccessorygroupslot) | The slot data of every slot in a group. |
+| [`getAccessory`](./novelty-manager#getaccessory) | The `ItemStack` in a slot (or an array for several slots). A copy, for reading. |
+| [`getAccessoryContainerSlot`](./novelty-manager#getaccessorycontainerslot) | The slot itself, so you can also change the item. |
+| [`getAllAccessories`](./novelty-manager#getallaccessories) | Every accessory the player owns. |
+| [`getAccessoryHasItem`](./novelty-manager#getaccessoryhasitem) | Whether the player has a given item. |
+
+### Read an item
+
+```js
+const slot = NoveltyManager.getAccessorySlot("my_addon:ring");
+const item = NoveltyManager.getAccessory(player, slot);
+
+if (item) {
+    console.warn(`${player.name} wears ${item.typeId}`);
+}
+```
+
+An empty slot gives `undefined`, so always check the result.
+
+### Read several slots at once
+
+Pass a group to get an array back, one entry per slot.
+
+```js
+const slots = NoveltyManager.getAccessoryGroupSlot("novelty:charm");
+const items = NoveltyManager.getAccessory(player, slots); // ItemStack | undefined for each slot
+
+for (const item of items) {
+    if (item) console.warn(item.typeId);
+}
+```
+
+### Check the player's tags
+
+You do not always need to read the slots. Novelty also adds a **tag to the player** for every item they have equipped. The tag is `novelty:` followed by the item ID.
+
+| Equipped item | Tag on the player |
+| --- | --- |
+| `test:test` | `novelty:test:test` |
+| `my_addon:gold_ring` | `novelty:my_addon:gold_ring` |
+
+The tag is added when the item is equipped and removed when it is taken off. If the same item type is equipped in more than one slot, the player still has a single tag for it.
+
+```js
+if (player.hasTag("novelty:my_addon:gold_ring")) {
+    // the player is wearing a gold ring
+}
+
+// Every Novelty tag on the player
+const equipped = player.getTags().filter(tag => tag.startsWith("novelty:"));
+```
+
+Because these are normal entity tags, they also work in commands and other data-driven features.
+
+```
+/effect @a[tag=novelty:my_addon:gold_ring] speed 2 0 true
+```
+
+:::note
+Do not confuse the two kinds of tags. The tags on an **item** (`item.hasTag`, `item.getTags`) decide which slots accept it, as in step 3. The tags on the **player** tell you which items they currently have equipped.
+:::
+
+### Change an item
+
+You can place or remove an item with a script, or with a command.
+
+#### Option A: With a script
+
+Get the slot itself with `getAccessoryContainerSlot`, then set its item.
+
+```js
+const containerSlot = NoveltyManager.getAccessoryContainerSlot(player, NoveltyManager.getAccessorySlot("my_addon:ring"));
+
+containerSlot.setItem(someItemStack); // equip
+containerSlot.setItem();              // remove
+```
+
+[`setItem`](./novelty-manager#setitem) on `NoveltyManager` does the same job when you already have an `ItemStack` to place.
+
+#### Option B: With a command
+
+The [`/nvy:replacenovelty`](./commands#nvyreplacenovelty) command replaces the item in a slot for the selected players.
+
+```
+/nvy:replacenovelty <source: target> <slot_id: int> <item_name: Item> [amount: int]
+```
+
+```
+/nvy:replacenovelty @s 0 minecraft:diamond
+/nvy:replacenovelty @a 3 minecraft:arrow 16
+```
+
+:::note
+`slot_id` is the **numeric index** of the slot, not its string ID. This is the same number as the `index` property of the slot data (see [`AccessorySlot`](./novelty-manager#accessoryslot)). The command requires **Game Directors** permission.
+:::
+
+You can also run it from a script, for example to use the index of a slot you looked up by ID.
+
+```js
+const slot = NoveltyManager.getAccessorySlot("my_addon:ring");
+player.runCommand(`nvy:replacenovelty @s ${slot.index} minecraft:diamond 1`);
+```
+
+:::caution
+`get*` methods can return `undefined` or throw before Novelty has finished loading. When your code runs early, such as right after a player joins, wrap the calls in `try/catch`.
+:::
+
+## What's next
+
+- [NoveltyManager](./novelty-manager) lists every method with parameters and examples.
+- [Accessory Type](./accessory-types) lists the built-in slots, tags, and groups.
+- [Commands](./commands) helps you inspect registered slots and tags while debugging.

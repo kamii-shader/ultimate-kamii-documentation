@@ -1,0 +1,53 @@
+---
+id: accessory-types
+title: Accessory Types
+sidebar_label: Accessory Types
+description: Built-in accessory slots and accessory groups registered by Novelty.
+---
+
+# Accessories
+
+Novelty registers the following accessory slots and groups by default. You can use their IDs with [`NoveltyManager`](./novelty-manager) methods such as `getAccessorySlot` and `getAccessoryGroupSlot`, or register your own items to them with `registerAccessoryItem`.
+
+## Accessory
+
+Accessory slots are registered with [`registerAccessorySlot`](./novelty-manager#registeraccessoryslot).
+
+| accessory_id | tag_ids | variable_name | text | texture |
+| --- | --- | --- | --- | --- |
+| `novelty:face` | `novelty:is_face` | `face` | Face | `textures/ui/empty_slot_face` |
+| `novelty:hat` | `novelty:is_hat` | `hat` | Hat | `textures/ui/empty_slot_hat` |
+| `novelty:necklace` | `novelty:is_necklace`, `novelty:is_neckless` | `necklace` | Necklace | `textures/ui/empty_slot_neckless` |
+| `novelty:left_bracelet` | `novelty:is_bracelet` | `left_bracelet` | Bracelet | `textures/ui/empty_slot_bracelet` |
+| `novelty:back` | `novelty:is_back` | `back` | Back | `textures/ui/empty_slot_back` |
+| `novelty:right_bracelet` | `novelty:is_bracelet` | `right_bracelet` | Bracelet | `textures/ui/empty_slot_bracelet` |
+| `novelty:left_hand` | `novelty:is_hand` | `left_hand` | Hand | `textures/ui/empty_slot_left_hand` |
+| `novelty:belt` | `novelty:is_belt` | `belt` | Belt | `textures/ui/empty_slot_belt` |
+| `novelty:right_hand` | `novelty:is_hand` | `right_hand` | Hand | `textures/ui/empty_slot_right_hand` |
+| `novelty:left_foot` | `novelty:is_foot` | `left_foot` | Foot | `textures/ui/empty_slot_left_boots` |
+| `novelty:right_foot` | `novelty:is_foot` | `right_foot` | Foot | `textures/ui/empty_slot_right_boots` |
+| `novelty:spellbook` | `novelty:is_spellbook` | `spellbook` | Spellbook | `textures/ui/empty_slot_spell_book` |
+| `novelty:trinket_0` | `novelty:is_trinket` | `trinket` | Trinket | `textures/ui/empty_slot_ring` |
+| `novelty:trinket_1` | `novelty:is_trinket` | `trinket` | Trinket | `textures/ui/empty_slot_ring` |
+| `novelty:trinket_2` | `novelty:is_trinket` | `trinket` | Trinket | `textures/ui/empty_slot_ring` |
+| `novelty:trinket_3` | `novelty:is_trinket` | `trinket` | Trinket | `textures/ui/empty_slot_ring` |
+| `novelty:trinket_4` | `novelty:is_trinket` | `trinket` | Trinket | `textures/ui/empty_slot_ring` |
+| `novelty:trinket_5` | `novelty:is_trinket` | `trinket` | Trinket | `textures/ui/empty_slot_ring` |
+| `novelty:trinket_6` | `novelty:is_trinket` | `trinket` | Trinket | `textures/ui/empty_slot_ring` |
+| `novelty:trinket_7` | `novelty:is_trinket` | `trinket` | Trinket | `textures/ui/empty_slot_ring` |
+| `novelty:trinket_8` | `novelty:is_trinket` | `trinket` | Trinket | `textures/ui/empty_slot_ring` |
+| `novelty:trinket_9` | `novelty:is_trinket` | `trinket` | Trinket | `textures/ui/empty_slot_ring` |
+| `novelty:left_charm` | `novelty:is_charm` | `left_charm` | Charm | `textures/ui/empty_slot_charm` |
+| `novelty:right_charm` | `novelty:is_charm` | `right_charm` | Charm | `textures/ui/empty_slot_charm` |
+
+## Accessory Group
+
+Accessory groups bundle several slots under one ID. They are registered with [`registerAccessoryGroup`](./novelty-manager#registeraccessorygroup).
+
+| accessory_id | accessory_group_ids |
+| --- | --- |
+| `novelty:charm` | `novelty:left_charm`, `novelty:right_charm` |
+| `novelty:bracelet` | `novelty:left_bracelet`, `novelty:right_bracelet` |
+| `novelty:hand` | `novelty:left_hand`, `novelty:right_hand` |
+| `novelty:foot` | `novelty:left_foot`, `novelty:right_foot` |
+| `novelty:trinket` | `novelty:trinket_0`, `novelty:trinket_1`, `novelty:trinket_2`, `novelty:trinket_3`, `novelty:trinket_4`, `novelty:trinket_5`, `novelty:trinket_6`, `novelty:trinket_7`, `novelty:trinket_8`, `novelty:trinket_9` |
